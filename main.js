@@ -984,7 +984,9 @@ function isAvidEditorRunning(callback) {
   if (IS_MAC) {
     // execFile (no shell) on purpose: via `exec`, the shell's own command
     // line would contain the pattern and pgrep -f would match itself.
-    execFile('pgrep', ['-f', 'Eleven Rack Editor.app/Contents/MacOS'], function(err, stdout) {
+    // The [E] keeps two overlapping checks from finding each other's command
+    // line, which showed the "Avid editor is open" warning when it was not.
+    execFile('pgrep', ['-f', '[E]leven Rack Editor.app/Contents/MacOS'], function(err, stdout) {
       callback(!err && /\d/.test(stdout || ''));
     });
     return;
