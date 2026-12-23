@@ -10,8 +10,8 @@
 // (.github/workflows/mac.yml). This is the public half: without a matching
 // signature nothing is installed, whoever published the file.
 const PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
-MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAES6SENIY0G9jkg5UdrBIMTdcpZxZ/
-etmgZ60cMkt7ITP8Sg59p3rfLzhfKUMdnBgDz6vRiMzM1PR9u6lJ65X3FA==
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJev16Qcd1lVxCUdfF29W5VmgCLSv
+NWTOLcpT4ZAhe0MrtiUvvFyMxRz21+AT3+NEHQ/Od7gRsFBzcOV4fatw4w==
 -----END PUBLIC KEY-----`;
 
 const fs = require('fs');
