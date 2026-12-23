@@ -309,8 +309,8 @@ async function loadTfxFromDisk() {
         showModalMessage('Load Failed',
           '<div style="color:var(--red);margin-bottom:8px;">The rack rejected &ldquo;' + name
           + '&rdquo; — bad patch data. Nothing was loaded.</div>'
-          + '<div style="color:#b3b3b3;">Either this TFX is corrupt (it fails on any '
-          + 'system), or on Windows&nbsp;11 the new MIDI stack corrupted it in transit. '
+          + '<div style="color:#b3b3b3;">Either the file is damaged, or the data was '
+          + 'damaged on its way to the rack. Try again without a USB hub. '
           + 'The rack still holds its previous patch, and any front-panel error clears as '
           + 'soon as you change patches.</div>');
       }

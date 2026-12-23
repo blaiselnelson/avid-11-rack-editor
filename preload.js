@@ -66,6 +66,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
   chooseExportDir: ()                        => ipcRenderer.invoke('choose-export-dir'),
   exportBank:      (folder, bankName, entries) => ipcRenderer.invoke('export-bank', folder, bankName, entries),
 
+  checkUpdate:      ()   => ipcRenderer.invoke('check-update'),
+  installUpdate:    ()   => ipcRenderer.invoke('install-update'),
+  openReleasesPage: ()   => ipcRenderer.invoke('open-releases-page'),
+  onUpdateProgress: (cb) => ipcRenderer.on('update-progress', (e, percent) => cb(percent)),
+  onMenuCheckUpdate: (cb) => ipcRenderer.on('menu-check-update', () => cb()),
+  getFullBackup:   ()                        => ipcRenderer.invoke('get-full-backup'),
+
   // Bank import ("Import Rigs…", 2026-08-10) — accepts .xml or .zip
   chooseImportSource: ()          => ipcRenderer.invoke('choose-import-source'),
   readImportBank:     (sourcePath) => ipcRenderer.invoke('read-import-bank', sourcePath),
@@ -97,6 +104,5 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // renderer takes the macOS path even in a development run on Linux.
   platform:   process.argv.includes('--ee-simulator') ? 'darwin' : process.platform,
   simulator:  process.argv.includes('--ee-simulator'),
-  allowWrites: process.argv.includes('--ee-allow-writes'),
   isElectron: true,
 });

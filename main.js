@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  * See LICENSE in the project root for full license text.
  */
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, net, shell } = require('electron');
 const path = require('path');
 const fs   = require('fs');
 const { exec, execFile, spawn, fork } = require('child_process');
@@ -48,9 +48,8 @@ function hasFlag(name) {
 }
 
 // --simulator runs simulator/bridge.js (a simulated Eleven Rack) in place of the
-// MIDI bridge. --allow-writes turns off read-only mode (src/js/read-only.js).
+// MIDI bridge.
 const SIMULATOR    = hasFlag('simulator');
-const ALLOW_WRITES = hasFlag('allow-writes');
 
 // ════════════════════════════════════════════════════════════════════
 // /NOGPU — optional startup flag, same pattern as /LOGS below.
@@ -159,6 +158,51 @@ ipcMain.handle('set-win11-startup-ack', function() {
   storeSet('win11StartupNoticeAck', true);
   return true;
 });
+
+// ════════════════════════════════════════════════════════════════════
+// UPDATES (src/updater.js)
+// ════════════════════════════════════════════════════════════════════
+const updater = require('./src/updater.js');
+const RELEASES_PAGE = 'https://github.com/blaiselnelson/avid-11-rack-editor/releases';
+// .../11R Editor.app/Contents/MacOS/11R Editor -> .../11R Editor.app
+const APP_BUNDLE = path.resolve(process.execPath, '..', '..', '..');
+let foundUpdate = null, updating = false;
+
+ipcMain.handle('check-update', async function() {
+  if (!app.isPackaged && !updater.testing) return { ok: false, error: 'Updates only work in the installed app.' };
+  try {
+    foundUpdate = await updater.findUpdate(net.fetch, app.getVersion(), process.arch);
+    logWrite('Update check: ' + (foundUpdate ? 'version ' + foundUpdate.version + ' is available' : 'up to date'));
+    if (!foundUpdate) return { ok: true, update: null };
+    return { ok: true, update: {
+      version: foundUpdate.version, notes: foundUpdate.notes, current: app.getVersion(),
+      blocked: updater.blockedReason(APP_BUNDLE),
+      failedBefore: storeGet('triedUpdate', null) === foundUpdate.version,
+    } };
+  } catch(e) {
+    logWrite('Update check failed: ' + e.message);
+    return { ok: false, error: e.message };
+  }
+});
+
+ipcMain.handle('install-update', async function(e) {
+  if (!foundUpdate || updating) return { ok: false, error: 'There is no update to install.' };
+  updating = true;
+  try {
+    const stage = await updater.prepareUpdate(net.fetch, foundUpdate, APP_BUNDLE, p => e.sender.send('update-progress', p));
+    // If this version is still on offer next time, the swap did not work.
+    storeSet('triedUpdate', foundUpdate.version);
+    updater.swapAfterQuit(APP_BUNDLE, stage, process.argv.slice(1).filter(a => /^--(simulator|logs|nogpu)$/.test(a)));
+    logWrite('Update ' + foundUpdate.version + ' is ready — quitting to install it');
+    app.quit();
+    return { ok: true };
+  } catch(err) {
+    updating = false;
+    logWrite('Update failed: ' + err.message);
+    return { ok: false, error: err.message };
+  }
+});
+ipcMain.handle('open-releases-page', () => shell.openExternal(RELEASES_PAGE));
 
 // ════════════════════════════════════════════════════════════════════
 // SESSION LOG
@@ -445,8 +489,15 @@ ipcMain.handle('export-bank', function(e, folder, bankName, entries) {
     const zipPath = path.join(folder, safeBankName + '.zip');
     fs.writeFileSync(zipPath, buildZip(zipEntries));
 
+    // Editing needs a backup that could really be restored, so apply the same
+    // check here that importing one does.
+    const damaged = entries.filter(en => tfxStructuralProblem(Buffer.from(en.bodyArray))).map(en => en.bank);
+    if (new Set(entries.map(en => en.bank)).size === RIG_COUNT && !damaged.length) {
+      storeSet(FULL_BACKUP_KEY, { dir: bankDir, date: new Date().toISOString() });
+    }
+
     logWrite('Bank export complete: ' + entries.length + ' slots -> ' + bankDir + ' + ' + zipPath);
-    return { ok: true, dir: bankDir, xmlPath: path.join(bankDir, xmlName), zipPath: zipPath, count: entries.length };
+    return { ok: true, dir: bankDir, xmlPath: path.join(bankDir, xmlName), zipPath: zipPath, count: entries.length, damaged: damaged };
   } catch(e) {
     logWrite('Bank export error: ' + e.message);
     return { ok: false, error: e.message };
@@ -499,6 +550,25 @@ ipcMain.handle('choose-import-source', async function() {
 // type_="string">"name.tfx"</file></patch> blocks. Regex is safe here
 // because we control (or have fully reverse-engineered) every producer
 // of this format; a real parser would be overkill for one known shape.
+// The latest complete backup, or null if there is none or its files are gone.
+// The simulator's backups never count for a real rack. The rack reports no
+// serial number, so a backup of one rack does count for another.
+const RIG_COUNT = 104;
+const FULL_BACKUP_KEY = SIMULATOR ? 'fullBackupSimulator' : 'fullBackup';
+ipcMain.handle('get-full-backup', function() {
+  try {
+    const backup = storeGet(FULL_BACKUP_KEY, null);
+    if (!backup) return null;
+    const index = fs.readdirSync(backup.dir).find(f => f.endsWith('.xml'));
+    const rigs = parseBankXml(fs.readFileSync(path.join(backup.dir, index), 'utf8'));
+    const intact = rigs.length === RIG_COUNT && rigs.every(r => validTfxBody(fs.readFileSync(path.join(backup.dir, r.filename))));
+    return intact ? backup : null;
+  } catch(e) {
+    logWrite('Full backup check: ' + e.message);
+    return null;
+  }
+});
+
 function parseBankXml(xmlText) {
   const entries = [];
   const patchRe = /<patch>([\s\S]*?)<\/patch>/g;
@@ -1237,7 +1307,6 @@ function createWindow() {
       additionalArguments: [
         ...(startupTimeoutSec ? ['--ee-startup-timeout-sec=' + startupTimeoutSec] : []),
         ...(SIMULATOR ? ['--ee-simulator'] : []),
-        ...(ALLOW_WRITES ? ['--ee-allow-writes'] : []),
       ],
     }
   });
@@ -1250,7 +1319,9 @@ function createWindow() {
     const { Menu } = require('electron');
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       { label: app.name, submenu: [
-        { role: 'about' }, { type: 'separator' },
+        { role: 'about' },
+        { label: 'Check for Updates…', click: () => mainWindow && mainWindow.webContents.send('menu-check-update') },
+        { type: 'separator' },
         { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' },
         { role: 'quit' },
       ] },

@@ -4,10 +4,18 @@ An open source Mac editor for the Avid Eleven Rack guitar processor. It talks to
 the rack over USB and needs no Avid software, iLok or Java.
 
 > **Status: early.** This version has only been run against a simulated rack,
-> not a real one. It is read-only: it shows the current rig and backs up all 104
-> user slots, and it refuses to send anything that would change the rack.
+> not a real one. It shows and edits rigs, saves them to the rack, and backs up
+> and restores all 104 user slots.
 
-## Try it
+## Download
+
+Get the `.dmg` for your Mac from the
+[releases page](https://github.com/blaiselnelson/avid-11-rack-editor/releases),
+and drag the app into Applications. It isn't signed with an Apple developer
+certificate, so the first time macOS blocks it: approve it in System Settings →
+Privacy & Security. After that the app updates itself.
+
+## Run it from the code
 
 Needs [Node.js](https://nodejs.org) 22 or later. Building for a real rack also
 needs the Xcode command line tools (`xcode-select --install`).
@@ -24,21 +32,38 @@ npm run bridge       # once, builds the MIDI bridge
 npm start
 ```
 
-Use the rack's own controls to switch rigs; the window follows. **Export all
-patches…** saves every user slot as a `.tfx` file, plus an index and a zip. The
-app tells you if any slot could not be read.
+`npm run build` makes the app in `dist/`. To try the installed app without a rack:
+`open -a "11R Editor" --args --simulator`.
 
-`npm run build` makes an app you can install, in `dist/`. It isn't signed with an
-Apple developer certificate, so macOS asks you to approve it the first time, in
-System Settings → Privacy & Security.
+## Editing
 
-## Read-only mode
+The app starts read-only every time: `src/js/read-only.js` checks each outgoing
+MIDI message and only lets known queries through. Click **READ-ONLY** in the
+status bar to turn editing on. That needs a complete backup of all 104 user
+slots, made by this app and still where you saved it.
 
-`src/js/read-only.js` checks every outgoing MIDI message and only lets known
-queries through. Starting with `--allow-writes` turns that off and enables the
-editing features inherited from 11 Edit. Those are untested here, so back up first.
+- Controls change the rack as you move them, but a rig is only kept when you save
+  it to a slot.
+- To put a backup back, import its `.xml` or `.zip`. This overwrites the slots.
+- A backup holds rigs, not rack-wide settings such as main volume or input.
+- The rack reports no serial number, so the app can't tell two racks apart. Make
+  a new backup if you connect a different one.
+- Factory slots are never written to.
+- The expression pedal and footswitch jack can't be set up from the app. Use the
+  rack's front panel.
 
-`UserManual.txt` came with 11 Edit and describes those editing features.
+## Updates
+
+At launch the app asks GitHub whether there is a newer release, and shows
+**UPDATE AVAILABLE** in the status bar if so. Nothing is installed until you
+choose to.
+
+New versions come from `trunk`: when a change to the app lands there and passes
+the Mac build and tests, the workflow asks the owner to approve a release, then
+signs and publishes it. `src/updater.js` only installs downloads signed with the
+project's key.
+
+`UserManual.txt` came with 11 Edit and describes the editing features.
 
 ## Tests
 
@@ -46,6 +71,7 @@ editing features inherited from 11 Edit. Those are untested here, so back up fir
 npm test             # rules and file names
 npm run test:app     # the whole app against the simulator (first: npm install --no-save playwright@1.63.0)
 npm run test:bridge  # the MIDI bridge, macOS only
+npm run test:update  # the built app updating itself, macOS only
 ```
 
 The simulator follows `docs/ElevenEdit_Technical_Reference.txt`, the message

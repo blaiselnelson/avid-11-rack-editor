@@ -579,6 +579,8 @@ body.studio ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.14); borde
 @media (prefers-reduced-motion: reduce) { body.studio .chain-slot, body.studio .chain-slot-stack { transition: none; } }
 
 /* Read-only mode (js/read-only.js) */
-#read-only-badge { padding: 2px 9px; border: 1px solid #e0a020; border-radius: 4px; color: #ffc04d; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+#read-only-badge { background: transparent; cursor: pointer; font-family: inherit; padding: 2px 9px; border: 1px solid #e0a020; border-radius: 4px; color: #ffc04d; font-size: 11px; font-weight: 700; letter-spacing: .08em; }
 #read-only-badge.flash { animation: ro-flash .6s ease-out; }
+body:not(.read-only) #read-only-badge { border-color: #3fae5a; color: #6fd488; }
+#update-badge { background: #2b6cb0; color: #fff; border: 0; border-radius: 4px; padding: 3px 9px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
 @keyframes ro-flash { 0% { background: #e0a020; color: #111; } 100% { background: transparent; } }

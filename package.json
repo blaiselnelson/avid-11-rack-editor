@@ -1,6 +1,6 @@
 {
   "name": "11r-editor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Open source editor for the Avid Eleven Rack on macOS",
   "author": "11R Editor contributors",
   "main": "main.js",
@@ -11,6 +11,7 @@
     "build": "bash bridge-macos/build.sh && electron-builder --mac --arm64 --x64 --publish never",
     "test": "node --test tests/unit.test.js",
     "test:app": "node --test tests/app.test.js",
+    "test:update": "node --test tests/update.test.js",
     "test:bridge": "bash bridge-macos/tests/run-smoke.sh"
   },
   "build": {

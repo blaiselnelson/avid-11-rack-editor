@@ -423,7 +423,12 @@ function sendHex(hex) {
     setStatus('Bridge not connected');
     return false;
   }
-  if (READ_ONLY && !isReadOnlySafe(hex)) {
+  if (isBadSlotWrite(hex)) {
+    appLog('Blocked a write outside the user slots: ' + String(hex).slice(0, 60));
+    setStatus('Factory rigs cannot be changed');
+    return false;
+  }
+  if (!editingOn && !isReadOnlySafe(hex)) {
     appLog('Read-only: blocked ' + String(hex).slice(0, 60));
     setStatus('Read-only: nothing was sent to the rack');
     return false;

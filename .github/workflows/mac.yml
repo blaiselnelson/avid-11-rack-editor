@@ -12,17 +12,34 @@ jobs:
   build:
     runs-on: macos-latest
     timeout-minutes: 25
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
+      # On trunk each build gets its own version: the first two numbers from
+      # package.json, then this run's number. A release follows only if something
+      # that ends up in the app changed since the last one.
+      - id: version
+        if: github.ref == 'refs/heads/trunk'
+        run: |
+          V="$(jq -r .version package.json | cut -d. -f1,2).$GITHUB_RUN_NUMBER"
+          npm version --no-git-tag-version "$V"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          LAST=$(git describe --tags --abbrev=0 --match 'v*')
+          git diff --quiet "$LAST" HEAD -- main.js preload.js src simulator assets bridge-macos build scripts package.json package-lock.json LICENSE NOTICE UserManual.txt \
+            || echo "release=true" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npm test
       - run: npm run test:bridge
       - run: npm install --no-save playwright@1.63.0 && npm run test:app
-        timeout-minutes: 4
+        timeout-minutes: 8
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
           SCREENSHOT: ${{ github.workspace }}/app.png
@@ -31,32 +48,49 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - run: bash tests/packaged.sh
         timeout-minutes: 2
-      - uses: actions/upload-artifact@v4
+      - run: npm run test:update
+        timeout-minutes: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: 11R-Editor
           path: |
             dist/*.dmg
+            dist/*.zip
             app.png
           retention-days: 30
-  # Run by hand (Actions > Mac build > Run workflow) to put the .dmg files on a
-  # GitHub release named after the version in package.json.
+  # Trunk is the only source of releases. The "release" environment (Settings >
+  # Environments) makes this wait for the owner's approval and holds the key that
+  # signs updates, so nothing else in this file can reach it.
   release:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/trunk' && needs.build.outputs.release == 'true'
     needs: build
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: 11R-Editor
-      - env:
+      - name: Rename and sign
+        env:
+          V: ${{ needs.build.outputs.version }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          for EXT in dmg zip; do   # people download the .dmg; the app updates itself from the .zip
+            mv "dist/11R-Editor-$V-macOS-arm64.$EXT" "11R-Editor-$V-Apple-Silicon.$EXT"
+            mv "dist/11R-Editor-$V-macOS-x64.$EXT" "11R-Editor-$V-Intel.$EXT"
+          done
+          node scripts/sign-update.js "$V" *.zip
+          shasum -a 256 *.dmg *.zip
+      - name: Publish
+        env:
+          V: ${{ needs.build.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          V=$(jq -r .version package.json)
-          mv dist/11R-Editor-$V-macOS-arm64.dmg "11R-Editor-$V-Apple-Silicon.dmg"
-          mv dist/11R-Editor-$V-macOS-x64.dmg "11R-Editor-$V-Intel.dmg"
-          shasum -a 256 *.dmg
-          gh release create "v$V" *.dmg --prerelease --target "$GITHUB_SHA" --title "11R Editor $V" \
-            --notes "Early version, read-only, tested only against a simulated Eleven Rack. Not signed with an Apple certificate: after the first blocked open, choose Open Anyway in System Settings > Privacy & Security."
+          LAST=$(git describe --tags --abbrev=0 --match 'v*')
+          { echo "Changes:"; git log --no-merges --format='- %s' "$LAST"..HEAD | sed 's/ \[skip ci\]//'; echo; cat docs/release-notes.txt; } > notes.txt
+          gh release create "v$V" 11R-Editor-* --prerelease --target "$GITHUB_SHA" --title "11R Editor $V" --notes-file notes.txt

@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { isReadOnlySafe } = require('../src/js/read-only.js');
+const { isReadOnlySafe, isBadSlotWrite } = require('../src/js/read-only.js');
 const { makeBackupNamer } = require('../src/js/backup-names.js');
+const { pickUpdate } = require('../src/updater.js');
 const { encode7bit, makeBody } = require('../simulator/rack.js');
 
 test('read-only mode lets queries through', () => {
@@ -36,4 +37,25 @@ test('backup file names never collide, even when case is ignored', () => {
 test('simulated rig data has the documented encoded size', () => {
   assert.strictEqual(encode7bit(makeBody(0)).length, 1107);
   assert.ok(encode7bit(makeBody(3)).every(b => b < 0x80));
+});
+
+test('writes outside the user slots are recognised', () => {
+  for (const hex of ['F0 13 0B 0F 00 00 68 01 F7', 'F0 13 0B 0F 00 03 68 00 F7', 'F0 13 0B 0F 00 04 01 05 41 00 F7',
+    'F0 13 0B 0F 00 02 00 68 F7', 'F0 13 0B 0F 00 02 02 05 F7', 'F0 13 0B 0F 00 03 F7']) assert.ok(isBadSlotWrite(hex), hex);
+  for (const hex of ['F0 13 0B 0F 00 00 67 01 F7', 'F0 13 0B 0F 00 03 67 00 F7', 'F0 13 0B 0F 00 04 00 67 41 00 F7',
+    'F0 13 0B 0F 00 02 01 05 F7', 'F0 13 0B 0F 00 11 70 03 40 00 00 00 00 F7', 'B0 11 7F']) assert.ok(!isBadSlotWrite(hex), hex);
+});
+
+test('the newest release for this kind of Mac is offered', () => {
+  const from = 'https://example.test/dl/';
+  const release = (v, more) => ({ tag_name: 'v' + v, body: 'n', html_url: 'p', assets: [{
+    name: '11R-Editor-' + v + '-Intel.zip', browser_download_url: from + v }], ...more });
+  const pick = (list, arch) => (pickUpdate(list, '0.2.0', arch || 'x64', from) || {}).version;
+  assert.strictEqual(pick([release('0.3.0'), release('0.10.0'), release('0.9.1')]), '0.10.0');
+  assert.strictEqual(pick([release('0.2.0'), release('0.1.9')]), undefined);
+  assert.strictEqual(pick([release('0.3.0', { draft: true })]), undefined);
+  assert.strictEqual(pick([release('0.3.0')], 'arm64'), undefined);
+  const elsewhere = release('0.3.0');
+  elsewhere.assets[0].browser_download_url = 'https://evil.test/x';
+  assert.strictEqual(pick([elsewhere]), undefined);
 });

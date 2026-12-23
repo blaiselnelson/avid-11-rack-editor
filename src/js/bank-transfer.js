@@ -182,8 +182,13 @@ async function exportAllRigsSilent(bankName, targetDir) {
         showBackupResult('Backup is incomplete',
           res.count + ' of ' + (MAX_SLOT + 1) + ' rigs were saved. The rack did not answer for: ' +
           missing.join(', ') + '. Run the backup again under a new name.');
+      } else if (res.damaged.length) {
+        showBackupResult('Backup is incomplete',
+          'The files were saved, but the data for these rigs looks damaged and could not be restored: ' +
+          res.damaged.join(', ') + '. Run the backup again under a new name.');
       } else {
-        showBackupResult('Backup complete', 'All ' + res.count + ' rigs were saved to ' + res.dir);
+        showBackupResult('Backup complete', 'All ' + res.count + ' rigs were saved to ' + res.dir +
+          (editingOn ? '' : '. To change rigs from this app, click READ-ONLY and turn on editing.'));
       }
     } else {
       appLog('Bank export write failed: ' + (res ? res.error : 'unknown'));
@@ -442,7 +447,7 @@ async function importRigs(entries) {
         (attemptedSoFar >= RATIO_MIN_ATTEMPTS && rejected.length >= attemptedSoFar * RATIO_ABORT)) {
       bailedWin11 = true;
       appLog('Import aborted — ' + rejected.length + ' of ' + attemptedSoFar
-           + ' rejected (Windows 11 MIDI-stack pattern: uploads are being corrupted)');
+           + ' rejected (uploads are probably being damaged on the way)');
       break;
     }
   }
@@ -451,24 +456,17 @@ async function importRigs(entries) {
   importInProgress = false;
   requestPatchStateAfterNav(); // in case currentSlot was one of the ones just overwritten
 
-  // Decide the story from the PATTERN of rejections (see handleRackDialog):
-  // many/all rejected while attempted => almost certainly the Windows 11 MIDI
-  // stack corrupting large SysEx; a few => genuinely bad patches in the bank.
+  // Many refusals mean uploads are being damaged on the way (upstream traced this
+  // to a Windows 11 MIDI bug, hence the names); a few mean bad files.
   const attempted = (cancelled || bailedWin11) ? (done + rejected.length) : entries.length;
   const looksLikeWin11 = bailedWin11 || (rejected.length >= 5 && rejected.length >= Math.ceil(attempted * 0.5));
 
   let msg;
-  if (bailedWin11 || looksLikeWin11) {
-    msg = 'Import stopped — the rack is rejecting uploads. This is the Windows 11 '
-        + 'MIDI-stack bug corrupting large uploads, not your patches. Nothing could '
-        + 'be reliably written. Use Windows 10 or an un-updated Windows 11.';
+  if (looksLikeWin11) {
+    msg = 'Import stopped: the rack refused ' + rejected.length + ' of ' + attempted + ' rigs.';
   } else if (cancelled) {
     msg = 'Import cancelled — ' + done + ' of ' + entries.length + ' written'
         + (rejected.length ? ', ' + rejected.length + ' rejected' : '');
-  } else if (looksLikeWin11) {
-    msg = 'Import failed — ' + rejected.length + ' of ' + attempted + ' patches rejected. '
-        + 'This pattern points to the Windows 11 MIDI-stack bug, not the patches. '
-        + 'See the User Manual (Windows 11 note).';
   } else if (rejected.length) {
     msg = 'Import complete — ' + done + ' of ' + entries.length + ' written; '
         + rejected.length + ' rejected by the rack (bad patch data).';
@@ -515,19 +513,15 @@ function showImportResults(done, total, rejected, cancelled, looksLikeWin11) {
 
   let html;
   if (looksLikeWin11) {
-    // The whole machine is rejecting uploads — the "done" count is not
-    // trustworthy here (a late rejection can be mis-read as a success), so do
-    // NOT present it as patches successfully written.
-    html = '<div style="color:var(--red);margin-bottom:8px;">'
-      + 'Upload failed — the rack rejected the patches and the import was stopped after '
-      + (done + rejected.length) + ' attempt(s).</div>'
-      + '<div style="color:var(--red);margin-bottom:8px;">This is the Windows&nbsp;11 '
-      + 'MIDI-stack bug corrupting large uploads — <b>not your patches</b>. On this machine '
-      + 'no bank or patch can be reliably written. The same bank imports fine on '
-      + 'Windows&nbsp;10 or an un-updated Windows&nbsp;11. See the User Manual.</div>'
-      + '<div style="color:#b3b3b3;">Your slots were not reliably changed, and any '
-      + '&ldquo;Bad Patch Data&rdquo; message on the rack&rsquo;s front panel is non-fatal — '
-      + 'it clears as soon as you change patches.</div>';
+    // A late rejection can be mistaken for a success, so don't give a count of
+    // rigs written here.
+    html = '<div style="color:var(--red);margin-bottom:8px;">The rack refused '
+      + rejected.length + ' of ' + (done + rejected.length) + ' rigs, so the import '
+      + (cancelled ? 'was cancelled' : 'stopped') + '.</div>'
+      + '<div style="color:#b3b3b3;">Refusing this many usually means the data is being damaged '
+      + 'on its way to the rack. Connect the rack straight to the Mac without a hub, try another '
+      + 'cable, and import again. A slot the rack refused keeps the rig it had. '
+      + 'Check the others before relying on them.</div>';
   } else {
     html = '<div style="color:var(--text);margin-bottom:8px;">'
       + (cancelled ? 'Import cancelled. ' : 'Import finished. ')

@@ -16,7 +16,8 @@ async function init() {
   // macOS (2026-09-10): the static page text says "Java bridge" / /FLAGS in
   // a few places; swap in what actually runs here before anything shows.
   if (IS_MAC) applyMacLabels();
-  if (READ_ONLY) installReadOnlyGuard();
+  installReadOnlyGuard();
+  installUpdateNotice();
 
   // Load zoom
   try {
@@ -322,7 +323,6 @@ function applyMacLabels() {
       + '<strong>--nogpu</strong> — force software rendering (VMs only).<br>'
       + '<strong>--t30</strong> — widen the startup timers to 30 s for a slow machine.<br>'
       + '<strong>--simulator</strong> — use a simulated Eleven Rack.<br>'
-      + '<strong>--allow-writes</strong> — turn off read-only mode.<br>'
       + 'Pass them from Terminal: <em>open -a "11R Editor" --args --logs</em>';
   } catch(e) {}
 }

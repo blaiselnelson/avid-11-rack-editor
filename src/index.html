@@ -1198,12 +1198,12 @@
   }
   #rack-save-modal.open { display: flex; }
   /* Export All Rigs reuses #rack-save-box / .rack-save-* styling — same overlay shell */
-  #bank-export-modal, #backup-result-modal {
+  #bank-export-modal, #backup-result-modal, #edit-lock-modal, #update-modal {
     display: none; position: fixed; inset: 0;
     background: rgba(0,0,0,0.65); z-index: 500;
     align-items: center; justify-content: center;
   }
-  #bank-export-modal.open, #backup-result-modal.open { display: flex; }
+  #bank-export-modal.open, #backup-result-modal.open, #edit-lock-modal.open, #update-modal.open { display: flex; }
   /* Export All Rigs' unsaved-changes warning — same shell again */
   #export-dirty-modal {
     display: none; position: fixed; inset: 0;
@@ -2231,6 +2231,30 @@
     <div class="rack-save-title" id="backup-result-title"></div>
     <div id="backup-result-detail" style="font-size:13px;line-height:1.5;overflow-wrap:anywhere;margin-bottom:14px;"></div>
     <div class="rack-save-btns"><button id="backup-result-ok" class="rack-save-ok-btn">OK</button></div>
+  </div>
+</div>
+
+<div id="update-modal">
+  <div class="rack-save-box">
+    <div class="rack-save-title" id="update-title"></div>
+    <div id="update-detail" style="font-size:13px;line-height:1.5;white-space:pre-line;max-height:50vh;overflow-y:auto;margin-bottom:14px;"></div>
+    <div class="rack-save-btns">
+      <button id="update-cancel"></button>
+      <button id="update-page">Open download page</button>
+      <button id="update-install" class="rack-save-ok-btn">Update and restart</button>
+    </div>
+  </div>
+</div>
+
+<div id="edit-lock-modal">
+  <div class="rack-save-box">
+    <div class="rack-save-title">Turn on editing</div>
+    <div id="edit-lock-detail" style="font-size:13px;line-height:1.5;overflow-wrap:anywhere;margin-bottom:14px;"></div>
+    <div class="rack-save-btns">
+      <button id="edit-lock-cancel">Not now</button>
+      <button id="edit-lock-backup"></button>
+      <button id="edit-lock-on" class="rack-save-ok-btn">Turn on editing</button>
+    </div>
   </div>
 </div>
 
@@ -3599,6 +3623,7 @@ document.getElementById('about-overlay').addEventListener('click', function(e) {
 
 <!-- ══ APPLICATION SCRIPTS — load order matters ══ -->
 <script src="js/read-only.js"></script>
+<script src="js/update-notice.js"></script>
 <script src="js/backup-names.js"></script>
 <script src="js/state.js"></script>
 <script src="js/protocol.js"></script>
