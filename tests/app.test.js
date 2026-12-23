@@ -1,5 +1,6 @@
 // Runs the whole app against the simulated rack. Needs Playwright and, on Linux,
-// a display (xvfb-run). SCREENSHOT=<file.png> also saves a picture.
+// a display (xvfb-run). Playwright 1.66 cannot drive Electron 28; 1.63 can.
+// SCREENSHOT=<file.png> also saves a picture.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -110,7 +111,7 @@ test('shows the current rig, backs up every slot, and writes nothing', { timeout
     assert.ok(session.includes('Simulated Eleven Rack ready'));
     assert.ok(!session.includes('received a write'));
     assert.ok(session.includes('Read-only: blocked F0 13 0B 0F 00 02 00 05 F7'));
-  } finally { await quit(app, log); fs.rmSync(profile, { recursive: true, force: true }); }
+  } catch (e) { console.error(e); throw e; } finally { await quit(app, log); fs.rmSync(profile, { recursive: true, force: true }); }
 });
 
 test('says so when some slots could not be read', { timeout: 120000 }, async () => {
@@ -121,5 +122,5 @@ test('says so when some slots could not be read', { timeout: 120000 }, async () 
     assert.strictEqual(result.title, 'Backup is incomplete');
     assert.match(result.detail, /102 of 104/);
     assert.match(result.detail, /B2, E2/);
-  } finally { await quit(app, log); fs.rmSync(profile, { recursive: true, force: true }); }
+  } catch (e) { console.error(e); throw e; } finally { await quit(app, log); fs.rmSync(profile, { recursive: true, force: true }); }
 });

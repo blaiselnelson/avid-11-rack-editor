@@ -44,7 +44,7 @@ editing features inherited from 11 Edit. Those are untested here, so back up fir
 
 ```
 npm test             # rules and file names
-npm run test:app     # the whole app against the simulator (needs Playwright)
+npm run test:app     # the whole app against the simulator (first: npm install --no-save playwright@1.63.0)
 npm run test:bridge  # the MIDI bridge, macOS only
 ```
 
