@@ -8,9 +8,11 @@
 // The check is a signature. Each release's zip is signed with a private key that
 // only the project's release step can use, and only once the owner approves it
 // (.github/workflows/mac.yml). This is the public half: without a matching
-// signature nothing is installed, whoever published the file. While it is null
-// the app only tells the user about new versions.
-const PUBLIC_KEY = null;
+// signature nothing is installed, whoever published the file.
+const PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJev16Qcd1lVxCUdfF29W5VmgCLSv
+NWTOLcpT4ZAhe0MrtiUvvFyMxRz21+AT3+NEHQ/Od7gRsFBzcOV4fatw4w==
+-----END PUBLIC KEY-----`;
 
 const fs = require('fs');
 const path = require('path');
@@ -63,7 +65,6 @@ const run = (cmd, args) => new Promise((resolve, reject) =>
 
 // Why the app cannot replace itself where it is, or null if it can.
 function blockedReason(appPath) {
-  if (!publicKey) return 'This copy cannot install updates itself. Get the new version from the download page.';
   if (!appPath.endsWith('.app')) return 'This copy was not installed as an app.';
   if (appPath.includes('/AppTranslocation/') || appPath.startsWith('/Volumes/')) {
     return 'Quit, drag 11R Editor into your Applications folder, open it from there, and try again.';
