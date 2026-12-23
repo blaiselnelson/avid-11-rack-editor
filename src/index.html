@@ -9,7 +9,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>11 Edit</title>
+<title>11R Editor</title>
 <style>
   :root {
     --bg:          #111;
@@ -1198,12 +1198,12 @@
   }
   #rack-save-modal.open { display: flex; }
   /* Export All Rigs reuses #rack-save-box / .rack-save-* styling — same overlay shell */
-  #bank-export-modal {
+  #bank-export-modal, #backup-result-modal {
     display: none; position: fixed; inset: 0;
     background: rgba(0,0,0,0.65); z-index: 500;
     align-items: center; justify-content: center;
   }
-  #bank-export-modal.open { display: flex; }
+  #bank-export-modal.open, #backup-result-modal.open { display: flex; }
   /* Export All Rigs' unsaved-changes warning — same shell again */
   #export-dirty-modal {
     display: none; position: fixed; inset: 0;
@@ -1278,7 +1278,7 @@
 <!-- ══ TOP BAR ══ -->
 <div id="topbar">
   <div>
-    <div class="app-title">11 Edit</div>
+    <div class="app-title">11R Editor</div>
     <div class="app-sub">Patch AUDITION &amp; EDITOR</div>
   </div>
   <div class="tdiv"></div>
@@ -2226,6 +2226,14 @@
 </div>
 
 <!-- ══ EXPORT ALL RIGS — BANK NAME PROMPT MODAL (2026-08-10) ══ -->
+<div id="backup-result-modal">
+  <div class="rack-save-box">
+    <div class="rack-save-title" id="backup-result-title"></div>
+    <div id="backup-result-detail" style="font-size:13px;line-height:1.5;overflow-wrap:anywhere;margin-bottom:14px;"></div>
+    <div class="rack-save-btns"><button id="backup-result-ok" class="rack-save-ok-btn">OK</button></div>
+  </div>
+</div>
+
 <div id="bank-export-modal">
   <div class="rack-save-box">
     <div class="rack-save-title">Export All Rigs</div>
@@ -2240,7 +2248,7 @@
 
 <!-- ══ STATUS BAR ══ -->
 <div id="statusbar">
-  <span class="sb" style="display:none;">11 Edit</span>
+  <span class="sb" style="display:none;">11R Editor</span>
   <span class="sb acc" id="status-msg" style="display:none;">Initializing…</span>
   <span id="avid-status-badge" class="active" style="display:none;">CLOSED</span>
   <span id="avid-warn" class="sb warn" style="display:none;">AVID EDITOR: OPEN</span>
@@ -2350,13 +2358,13 @@
 <!-- ══ ABOUT ══ -->
 <div id="about-overlay">
   <div id="about-box">
-    <h2>11 Edit</h2>
+    <h2>11R Editor</h2>
     <div class="about-version" id="about-version">Version —</div>
-    <p style="margin:0;color:#c9d0da;font-size:13px;">The Mac build of Eleven Edit, the free editor and librarian for the Avid Eleven Rack.</p>
+    <p style="margin:0;color:#c9d0da;font-size:13px;">An open source editor for the Avid Eleven Rack, based on 11 Edit and Eleven Edit. Not affiliated with Avid.</p>
     <div class="about-section">
       <h3>Built by</h3>
       <p><strong>Damilola Olalere (MrDees)</strong> — the macOS port: native CoreMIDI bridge,
-      the Studio interface, the bundled Apple Silicon audio driver build, DMG packaging and
+      the Studio interface, DMG packaging and
       hardware verification on a real Eleven Rack.<br>
       <a href="https://github.com/damielolar-CODE/Eleven-Edit" target="_blank">github.com/damielolar-CODE/Eleven-Edit</a>
       · <a href="https://mrdeesmusic.gumroad.com/l/eleven-edit-mac" target="_blank">mrdeesmusic.gumroad.com</a></p>
@@ -2382,8 +2390,8 @@
     </div>
     <div class="about-section">
       <h3>Audio driver</h3>
-      <p><strong>Matt Housley</strong> — the open-source Eleven Rack Core Audio driver (MIT) that the
-      bundled Apple Silicon driver is built on, with playback timing and stability work added for this release.
+      <p><strong>Matt Housley</strong> — the open source Eleven Rack audio driver (MIT) for Apple Silicon Macs.
+      It is a separate download; this app does not need it.
       <a href="https://github.com/Matt-Housley/eleven-rack-driver" target="_blank">github.com/Matt-Housley/eleven-rack-driver</a></p>
     </div>
     <div class="about-section">
@@ -3450,7 +3458,7 @@ document.getElementById('btn-about').addEventListener('click', async function() 
 (function setTitleBarVersion() {
   if (window.electronAPI && typeof window.electronAPI.getAppVersion === 'function') {
     window.electronAPI.getAppVersion().then(function(v) {
-      document.title = '11 Edit  v' + v;
+      document.title = '11R Editor  v' + v;
     }).catch(function(){});
   }
 })();
@@ -3590,6 +3598,8 @@ document.getElementById('about-overlay').addEventListener('click', function(e) {
 </script>
 
 <!-- ══ APPLICATION SCRIPTS — load order matters ══ -->
+<script src="js/read-only.js"></script>
+<script src="js/backup-names.js"></script>
 <script src="js/state.js"></script>
 <script src="js/protocol.js"></script>
 <script src="js/ui.js"></script>

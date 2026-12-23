@@ -7,7 +7,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs   = require('fs');
-const { exec, execFile, spawn } = require('child_process');
+const { exec, execFile, spawn, fork } = require('child_process');
 
 // ── App rename (1.1.0): "Eleven Edit" -> "11 Edit" ──────────────────────
 // Only productName changed. Electron names the userData folder after the
@@ -46,6 +46,11 @@ function hasFlag(name) {
     return s === '/' + n || s === '--' + n;
   });
 }
+
+// --simulator runs simulator/bridge.js (a simulated Eleven Rack) in place of the
+// MIDI bridge. --allow-writes turns off read-only mode (src/js/read-only.js).
+const SIMULATOR    = hasFlag('simulator');
+const ALLOW_WRITES = hasFlag('allow-writes');
 
 // ════════════════════════════════════════════════════════════════════
 // /NOGPU — optional startup flag, same pattern as /LOGS below.
@@ -186,7 +191,7 @@ function initLog() {
     // (bumped every session per Primer convention), so this banner is
     // always the actual running build, not a string someone has to remember
     // to update by hand.
-    logWrite('=== 11 Edit (v' + app.getVersion() + ') Session Start ' +
+    logWrite('=== 11R Editor (v' + app.getVersion() + ') Session Start ' +
       now.toLocaleString() + ' ===');
     logWrite('Log: ' + logPath);
     logWrite('userData: ' + userDataPath);
@@ -209,7 +214,7 @@ function logWrite(line) {
 function logClose() {
   if (!logsEnabled) return;
   try {
-    logWrite('=== 11 Edit Session End ===');
+    logWrite('=== 11R Editor Session End ===');
     if (logStream && !logStream.destroyed) { logStream.end(); }
     logStream = null;
   } catch(e) {}
@@ -397,7 +402,11 @@ ipcMain.handle('export-bank', function(e, folder, bankName, entries) {
   try {
     const safeBankName = (bankName || 'Bank').replace(/[\\/:*?"<>|]/g, '_').substring(0, 48);
     const bankDir = path.join(folder, safeBankName);
-    if (!fs.existsSync(bankDir)) fs.mkdirSync(bankDir, { recursive: true });
+    // Never write over an earlier backup.
+    if (fs.existsSync(bankDir) || fs.existsSync(path.join(folder, safeBankName + '.zip'))) {
+      return { ok: false, error: '"' + safeBankName + '" already exists in that folder. Choose another name.' };
+    }
+    fs.mkdirSync(bankDir, { recursive: true });
 
     const zipEntries = [];
     const xmlRows = [];
@@ -801,6 +810,7 @@ function killOrphanedBridgeProcesses(cb) {
 }
 
 function launchBridge() {
+  if (SIMULATOR) { doLaunchBridge(); return; }
   killOrphanedBridgeProcesses(checkJavaVersionThenLaunch);
 }
 
@@ -838,7 +848,7 @@ function checkJavaVersionThenLaunch() {
 }
 
 function doLaunchBridge() {
-  bridgeJarPath = findBridgeExecutable();
+  bridgeJarPath = SIMULATOR ? path.join(__dirname, 'simulator', 'bridge.js') : findBridgeExecutable();
   bridgeStatus.jarPath = bridgeJarPath;
 
   if (!bridgeJarPath) {
@@ -852,7 +862,9 @@ function doLaunchBridge() {
 
   try {
     logWrite('Bridge: launching ' + bridgeJarPath);
-    if (IS_MAC) {
+    if (SIMULATOR) {
+      bridgeProc = fork(bridgeJarPath, [], { silent: true });
+    } else if (IS_MAC) {
       // NEVER touch the binary here (no chmod "just in case"): the bundle is
       // code-signed, and a metadata write inside a protected folder such as
       // ~/Downloads makes macOS raise a Files-and-Folders permission prompt
@@ -1204,7 +1216,7 @@ function createWindow() {
     height:   winBounds.height,
     minWidth: 900,
     minHeight:600,
-    title:    '11 Edit',
+    title:    '11R Editor',
     // Mac: the bundle's .icns is the icon; an explicit undefined here makes
     // Electron log "Argument must be a file path or a NativeImage", so the
     // key is omitted entirely rather than set to nothing.
@@ -1220,7 +1232,11 @@ function createWindow() {
       // /T<seconds> override (see top of file) is handed to the renderer
       // as a process.argv entry preload.js reads synchronously; empty when
       // the flag wasn't passed, so the state.js defaults stand.
-      additionalArguments:  startupTimeoutSec ? ['--ee-startup-timeout-sec=' + startupTimeoutSec] : [],
+      additionalArguments: [
+        ...(startupTimeoutSec ? ['--ee-startup-timeout-sec=' + startupTimeoutSec] : []),
+        ...(SIMULATOR ? ['--ee-simulator'] : []),
+        ...(ALLOW_WRITES ? ['--ee-allow-writes'] : []),
+      ],
     }
   });
   if (startupTimeoutSec) logWrite('Startup timeout override /T' + startupTimeoutSec + ' active — connect gate + firmware check widened to ' + startupTimeoutSec + 's');

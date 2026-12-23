@@ -1,3 +1,16 @@
+11R Editor
+https://github.com/blaiselnelson/avid-11-rack-editor
+
+11R Editor is based on 11 Edit 2.0.0 by Damilola Olalere (MrDees), which is
+based on Eleven Edit by Charles Wardick. Protocol research builds on ElevenHack
+by Guillaume Schmid. It was imported from
+https://github.com/damielolar-CODE/Eleven-Edit at commit 3b543c8.
+
+The audio driver described below is not included here. The rest of this file is
+the notice that came with 11 Edit, unchanged.
+
+==========================================================================
+
 Eleven Edit
 Copyright (c) 2026 Charles Wardick
 

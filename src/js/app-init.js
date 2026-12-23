@@ -16,6 +16,7 @@ async function init() {
   // macOS (2026-09-10): the static page text says "Java bridge" / /FLAGS in
   // a few places; swap in what actually runs here before anything shows.
   if (IS_MAC) applyMacLabels();
+  if (READ_ONLY) installReadOnlyGuard();
 
   // Load zoom
   try {
@@ -99,7 +100,7 @@ async function init() {
     document.getElementById('capture-path').textContent = 'Folder: ' + dir;
   } catch(e) {}
 
-  appLog('Eleven Edit initialized');
+  appLog('Editor initialized');
 
   // ── Volume knobs — start disabled, enabled when Avid editor detected ──
   // initKnob sets up interaction but knob-disabled class blocks mouse events
@@ -308,7 +309,7 @@ setTimeout(init, 150);
 function applyMacLabels() {
   try {
     var kind = document.getElementById('sb-bridge-kind');
-    if (kind) kind.textContent = 'Eleven Rack (CoreMIDI bridge)';
+    if (kind) kind.textContent = window.electronAPI.simulator ? 'SIMULATED Eleven Rack' : 'Eleven Rack (CoreMIDI bridge)';
     var rb = document.getElementById('btn-restart-bridge');
     if (rb) rb.title = 'Kill and relaunch the native MIDI bridge (ElevenRackBridge)';
     var arch = document.getElementById('about-architecture');
@@ -320,6 +321,8 @@ function applyMacLabels() {
     if (flags) flags.innerHTML = '<strong>--logs</strong> — enable session logging.<br>'
       + '<strong>--nogpu</strong> — force software rendering (VMs only).<br>'
       + '<strong>--t30</strong> — widen the startup timers to 30 s for a slow machine.<br>'
-      + 'Pass them from Terminal: <em>open -a "11 Edit" --args --logs</em>';
+      + '<strong>--simulator</strong> — use a simulated Eleven Rack.<br>'
+      + '<strong>--allow-writes</strong> — turn off read-only mode.<br>'
+      + 'Pass them from Terminal: <em>open -a "11R Editor" --args --logs</em>';
   } catch(e) {}
 }

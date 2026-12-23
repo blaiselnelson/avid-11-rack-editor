@@ -423,6 +423,11 @@ function sendHex(hex) {
     setStatus('Bridge not connected');
     return false;
   }
+  if (READ_ONLY && !isReadOnlySafe(hex)) {
+    appLog('Read-only: blocked ' + String(hex).slice(0, 60));
+    setStatus('Read-only: nothing was sent to the rack');
+    return false;
+  }
   bridgeWs.send(JSON.stringify({ cmd: 'send', hex: hex }));
   return true;
 }

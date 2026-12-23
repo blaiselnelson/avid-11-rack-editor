@@ -74,6 +74,19 @@ function cancelBankExport() {
   exportCancelRequested = true;
 }
 
+// Reports how a backup ended. The status line is hidden in this layout, so a
+// partial backup would otherwise look the same as a complete one.
+function showBackupResult(title, detail) {
+  const modal = document.getElementById('backup-result-modal');
+  document.getElementById('backup-result-title').textContent = title;
+  document.getElementById('backup-result-detail').textContent = detail;
+  modal.classList.add('open');
+  document.getElementById('backup-result-ok').focus();
+}
+document.getElementById('backup-result-ok').addEventListener('click', function() {
+  document.getElementById('backup-result-modal').classList.remove('open');
+});
+
 // ── SILENT read of one slot's body (2026-09-08) — Avid's no-recall by-slot
 // query, request->reply lock-step. Sends reqSendPatchBySlot(slot) and awaits
 // the matching 12 00 [slot] reply (resolved by handlePatchBySlotReply only when
@@ -120,9 +133,9 @@ async function exportAllRigsSilent(bankName, targetDir) {
 
   // Same first-occurrence-plain / repeat-gets-"-N" filename convention as the
   // visible walk (matches Avid's own export naming).
-  const seen = {};
+  const nameFile = makeBackupNamer();
   const entries = [];
-  let failed = 0;
+  const missing = [];
 
   for (let slot = 0; slot <= MAX_SLOT; slot++) {
     if (exportCancelRequested) { appLog('Bank export cancelled at slot ' + slot); break; }
@@ -130,17 +143,14 @@ async function exportAllRigsSilent(bankName, targetDir) {
 
     const result = await readSlotBodySilent(slot);
     if (!result) {
-      failed++;
+      missing.push(slotLabel(slot));
       exportProgressUpdate(slot, 'no response');
       appLog('Bank export (silent): slot ' + slot + ' (' + slotLabel(slot) + ') — no response after retries, skipped');
       continue;
     }
 
     const name = extractNameFromBody(result.body) || '-unused-';
-    const safeName = name.replace(/[\\/:*?"<>|]/g, '_');
-    const count = seen[safeName] || 0;
-    seen[safeName] = count + 1;
-    const filename = (count === 0 ? safeName : safeName + '-' + count) + '.tfx';
+    const filename = nameFile(name);
 
     entries.push({ bank: slotLabel(slot), filename: filename, bodyArray: Array.from(result.body) });
   }
@@ -149,7 +159,14 @@ async function exportAllRigsSilent(bankName, targetDir) {
   exportInProgress = false;
   // No goToSlot() restore needed — silent export never moved the rack.
 
+  // A cancelled run is not a backup, so write nothing.
+  if (exportCancelRequested) {
+    showBackupResult('Backup cancelled', 'No files were written.');
+    return;
+  }
+
   if (!entries.length) {
+    showBackupResult('Backup failed', 'The rack did not answer for any slot. No files were written.');
     setStatus('Bank export: nothing captured');
     appLog('Bank export: nothing captured (0 of 104 slots responded)');
     return;
@@ -160,14 +177,23 @@ async function exportAllRigsSilent(bankName, targetDir) {
     const res = await window.electronAPI.exportBank(targetDir, bankName, entries);
     if (res && res.ok) {
       appLog('Bank export saved: ' + res.dir + ' + ' + res.zipPath);
-      setStatus('Bank export complete — ' + res.count + ' patch(es)' + (failed ? ', ' + failed + ' no response' : ''));
+      setStatus('Bank export: ' + res.count + ' of ' + (MAX_SLOT + 1) + ' rigs saved');
+      if (missing.length) {
+        showBackupResult('Backup is incomplete',
+          res.count + ' of ' + (MAX_SLOT + 1) + ' rigs were saved. The rack did not answer for: ' +
+          missing.join(', ') + '. Run the backup again under a new name.');
+      } else {
+        showBackupResult('Backup complete', 'All ' + res.count + ' rigs were saved to ' + res.dir);
+      }
     } else {
       appLog('Bank export write failed: ' + (res ? res.error : 'unknown'));
       setStatus('Bank export failed: ' + (res ? res.error : 'unknown'));
+      showBackupResult('Backup failed', res ? res.error : 'Unknown error');
     }
   } catch(e) {
     appLog('Bank export write error: ' + e.message);
     setStatus('Bank export error: ' + e.message);
+    showBackupResult('Backup failed', e.message);
   }
 }
 
@@ -199,7 +225,7 @@ async function exportAllRigsVisible(bankName, targetDir) {
   // export (Session Log 2026-08-10): "-unused-.tfx", "-unused-1.tfx",
   // "-unused-2.tfx", ... same convention, so a mixed EHB/Avid workflow
   // never looks unfamiliar.
-  const seen = {};
+  const nameFile = makeBackupNamer();
   const entries = [];
   let failed = 0;
 
@@ -216,10 +242,7 @@ async function exportAllRigsVisible(bankName, targetDir) {
     }
 
     const name = extractNameFromBody(result.body) || '-unused-';
-    const safeName = name.replace(/[\\/:*?"<>|]/g, '_');
-    const count = seen[safeName] || 0;
-    seen[safeName] = count + 1;
-    const filename = (count === 0 ? safeName : safeName + '-' + count) + '.tfx';
+    const filename = nameFile(name);
 
     entries.push({ bank: slotLabel(slot), filename: filename, bodyArray: Array.from(result.body) });
   }
@@ -267,20 +290,8 @@ async function exportAllRigsVisible(bankName, targetDir) {
   btn.addEventListener('click', function() {
     if (typeof stopRollerForBankOp === 'function') stopRollerForBankOp('Export All Rigs');
     if (!bridgeMidiReady) { setStatus('Bridge MIDI not connected'); return; }
-    // Export walks away from and back to the current slot (recall-based,
-    // 2026-08-10) — it restores the right SLOT NUMBER when done, but a
-    // recall always reloads a slot's last-SAVED content, so any live,
-    // unsaved knob edits on the current patch have nowhere to be restored
-    // from and are gone the moment the walk recalls the next slot. There
-    // is no way around this on real hardware (same true of Scan Bank, or
-    // any recall-based walk) — the best we can do is warn before it
-    // happens instead of surprising Charlie with "the dials changed"
-    // after the fact (his own 2026-08-10 report).
-    const saveBtn = document.getElementById('btn-save-menu');
-    if (saveBtn && saveBtn.classList.contains('green') && dirtyModal) {
-      dirtyModal.classList.add('open');
-      return; // openNameModal() fires from the Continue button instead
-    }
+    // No unsaved-edits warning: this reads each slot's stored rig without
+    // recalling it, so the rig being edited on the rack is left alone.
     openNameModal();
   });
 

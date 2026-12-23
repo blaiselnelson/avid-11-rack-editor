@@ -93,6 +93,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return a ? parseInt(a.split('=')[1], 10) : null;
   })(),
 
-  platform:   process.platform,
+  // The simulator presents itself the way a real rack does on macOS, so the
+  // renderer takes the macOS path even in a development run on Linux.
+  platform:   process.argv.includes('--ee-simulator') ? 'darwin' : process.platform,
+  simulator:  process.argv.includes('--ee-simulator'),
+  allowWrites: process.argv.includes('--ee-allow-writes'),
   isElectron: true,
 });

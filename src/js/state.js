@@ -343,6 +343,8 @@ const BRIDGE_URL = 'ws://localhost:57121';
 // (bridge-macos/ElevenRackBridge.swift), not the Java jar — same WebSocket
 // protocol, so only the wording and the port auto-detect differ (transport.js).
 const IS_MAC = !!(window.electronAPI && window.electronAPI.platform === 'darwin');
+// Read-only unless started with --allow-writes (read-only.js).
+const READ_ONLY = !(window.electronAPI && window.electronAPI.allowWrites === true);
 const BRIDGE_LABEL     = IS_MAC ? 'CoreMIDI bridge' : 'Java bridge';
 const BRIDGE_EXE_LABEL = IS_MAC ? 'ElevenRackBridge (native)' : 'ElevenRackBridge.jar';
 let bridgeWs        = null;
