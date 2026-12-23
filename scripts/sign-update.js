@@ -8,12 +8,18 @@ const { PUBLIC_KEY, signedText } = require('../src/updater.js');
 
 const [version, ...zips] = process.argv.slice(2);
 const key = process.env.UPDATE_SIGNING_KEY;
-// Nothing is published unsigned.
-if (!PUBLIC_KEY || !key) { console.error('Signing is not set up: PUBLIC_KEY in src/updater.js or UPDATE_SIGNING_KEY is missing'); process.exit(1); }
+// Nothing is published unless installed copies will accept it.
+const stop = why => { console.error('Not publishing: ' + why); process.exit(1); };
+if (!key) stop('the UPDATE_SIGNING_KEY secret is missing.');
+let publicHalf;
+try {
+  crypto.createPrivateKey(key);
+  publicHalf = crypto.createPublicKey(key);
+} catch (e) { stop('UPDATE_SIGNING_KEY is not a private key. It should start with "-----BEGIN EC PRIVATE KEY-----".'); }
+if (!publicHalf.equals(crypto.createPublicKey(PUBLIC_KEY))) stop('UPDATE_SIGNING_KEY is not the private half of the key in src/updater.js.');
 for (const zip of zips) {
   const text = signedText(version, path.basename(zip), crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex'));
   const signature = crypto.sign('sha256', text, key);
-  if (!crypto.verify('sha256', text, PUBLIC_KEY, signature)) { console.error('UPDATE_SIGNING_KEY does not match the key in src/updater.js'); process.exit(1); }
   fs.writeFileSync(zip + '.sig', signature.toString('base64'));
   console.log('Signed ' + zip);
 }
