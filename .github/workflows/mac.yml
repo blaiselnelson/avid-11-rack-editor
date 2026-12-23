@@ -22,6 +22,7 @@ jobs:
       - run: npm test
       - run: npm run test:bridge
       - run: npm install --no-save playwright && npm run test:app
+        timeout-minutes: 4
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
           SCREENSHOT: ${{ github.workspace }}/app.png

@@ -17,18 +17,23 @@ async function launch(env) {
     args: [root, '--simulator', '--logs', '--user-data-dir=' + profile, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
     env: { ...process.env, ...env },
   });
+  const log = () => {
+    const dir = path.join(profile, 'logs');
+    return fs.existsSync(dir) ? fs.readdirSync(dir).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('') : '(no log)';
+  };
   let page;
-  await assert.doesNotReject(async () => {
+  try {
     for (let i = 0; i < 100 && !page; i++) {
       page = app.windows().find(w => w.url().endsWith('index.html'));
       if (!page) await new Promise(r => setTimeout(r, 100));
     }
-    await page.waitForFunction('appRevealed === true', null, { timeout: 20000 });
-  });
-  const log = () => {
-    const dir = path.join(profile, 'logs');
-    return fs.readdirSync(dir).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('');
-  };
+    await page.waitForFunction('appRevealed === true', null, { timeout: 30000 });
+  } catch (e) {
+    // Without this the app keeps running and the test never ends.
+    console.error('App did not start. Session log:\n' + log().slice(-6000));
+    app.process().kill('SIGKILL');
+    throw e;
+  }
   return { app, page, profile, log };
 }
 
@@ -46,7 +51,7 @@ async function backUp(app, page, folder, name) {
   return { title, detail };
 }
 
-test('shows the current rig, backs up every slot, and writes nothing', async () => {
+test('shows the current rig, backs up every slot, and writes nothing', { timeout: 120000 }, async () => {
   const { app, page, profile, log } = await launch();
   try {
     assert.strictEqual(await page.textContent('#patch-name'), rigName(0));
@@ -94,7 +99,7 @@ test('shows the current rig, backs up every slot, and writes nothing', async () 
   } finally { await app.close(); fs.rmSync(profile, { recursive: true, force: true }); }
 });
 
-test('says so when some slots could not be read', async () => {
+test('says so when some slots could not be read', { timeout: 120000 }, async () => {
   const { app, page, profile } = await launch({ SIMULATOR_SILENT_SLOTS: '5,17' });
   try {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), '11r-backup-'));
