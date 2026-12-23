@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Hardened-runtime entitlements Electron needs to run under a Developer ID
+       signature (JIT for V8, unsigned executable memory, dyld env, and the
+       renderer helpers loading the framework). No sandbox: the app spawns the
+       bridge binary and reads/writes user-chosen folders. -->
+  <key>com.apple.security.cs.allow-jit</key><true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+  <key>com.apple.security.cs.allow-dyld-environment-variables</key><true/>
+  <key>com.apple.security.cs.disable-library-validation</key><true/>
+  <!-- VU meters read the rack's Rig Out audio through the Core Audio driver
+       (getUserMedia in the renderer) — macOS treats every audio input as
+       "microphone" access. -->
+  <key>com.apple.security.device.audio-input</key><true/>
+</dict>
+</plist>
