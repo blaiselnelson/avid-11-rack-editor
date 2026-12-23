@@ -38,3 +38,25 @@ jobs:
             dist/*.dmg
             app.png
           retention-days: 30
+  # Run by hand (Actions > Mac build > Run workflow) to put the .dmg files on a
+  # GitHub release named after the version in package.json.
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: 11R-Editor
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(jq -r .version package.json)
+          mv dist/11R-Editor-$V-macOS-arm64.dmg "11R-Editor-$V-Apple-Silicon.dmg"
+          mv dist/11R-Editor-$V-macOS-x64.dmg "11R-Editor-$V-Intel.dmg"
+          shasum -a 256 *.dmg
+          gh release create "v$V" *.dmg --prerelease --target "$GITHUB_SHA" --title "11R Editor $V" \
+            --notes "Early version, read-only, tested only against a simulated Eleven Rack. Not signed with an Apple certificate: after the first blocked open, choose Open Anyway in System Settings > Privacy & Security."
