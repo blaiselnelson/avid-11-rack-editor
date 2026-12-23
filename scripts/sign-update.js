@@ -8,8 +8,8 @@ const { PUBLIC_KEY, signedText } = require('../src/updater.js');
 
 const [version, ...zips] = process.argv.slice(2);
 const key = process.env.UPDATE_SIGNING_KEY;
-if (!PUBLIC_KEY && !key) { console.log('No signing key is set up yet, so the app will only announce this version.'); process.exit(0); }
-if (!PUBLIC_KEY || !key) { console.error('The app has ' + (key ? 'no public key' : 'a public key but UPDATE_SIGNING_KEY is missing')); process.exit(1); }
+// Nothing is published unsigned.
+if (!PUBLIC_KEY || !key) { console.error('Signing is not set up: PUBLIC_KEY in src/updater.js or UPDATE_SIGNING_KEY is missing'); process.exit(1); }
 for (const zip of zips) {
   const text = signedText(version, path.basename(zip), crypto.createHash('sha256').update(fs.readFileSync(zip)).digest('hex'));
   const signature = crypto.sign('sha256', text, key);

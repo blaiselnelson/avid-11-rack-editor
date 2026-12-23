@@ -1,7 +1,11 @@
 name: Mac build
+# Runs for every pull request, documentation included, because trunk requires the
+# "build" check. Pull requests from forks get a read-only token and no secrets.
+# Never use pull_request_target here: it would give both to a stranger's code.
 on:
   push:
-    paths-ignore: ['**.md', 'docs/**']
+    branches: [trunk]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
