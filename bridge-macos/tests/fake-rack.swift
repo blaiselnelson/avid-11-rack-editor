@@ -46,6 +46,12 @@ func handle(_ m: [UInt8]) {
     if m == [0xF0,0x7E,0x7F,0x06,0x01,0xF7] {
         send([0xF0,0x7E,0x7F,0x06,0x02,0x00,0x01,0x3E,0x0B,0x00,0x00,0x00,0x30,0x31,0x35,0x37,0xF7]); return
     }
+    // Before the REQU switch, whose default case would leave it unanswered.
+    if m.count >= 6 && Array(m[0..<6]) == [0xF0,0x13,0x0B,0x0F,0x01,0x7F] {
+        var big: [UInt8] = [0xF0,0x13,0x0B,0x0F,0x02,0x7F]
+        for i in 0..<1293 { big.append(UInt8(i & 0x7F)) }
+        big.append(0xF7); send(big); return
+    }
     if m.count >= 7 && Array(m[0..<4]) == HDR && m[4] == 0x01 {          // REQU
         switch m[5] {
         case 0x21: send(chainMap); return
@@ -59,11 +65,6 @@ func handle(_ m: [UInt8]) {
     }
     if m.count >= 7 && Array(m[0..<4]) == HDR && m[4] == 0x00 {          // SEND (write) -> ASYNC echo
         var e = m; e[4] = 0x02; send(e); return
-    }
-    if m.count >= 6 && Array(m[0..<6]) == [0xF0,0x13,0x0B,0x0F,0x01,0x7F] {
-        var big: [UInt8] = [0xF0,0x13,0x0B,0x0F,0x02,0x7F]
-        for i in 0..<1293 { big.append(UInt8(i & 0x7F)) }
-        big.append(0xF7); send(big); return
     }
     send(m)
 }
