@@ -63,6 +63,10 @@ the Mac build and tests, the workflow asks the owner to approve a release, then
 signs and publishes it. `src/updater.js` only installs downloads signed with the
 project's key.
 
+A fork that publishes its own releases needs its own repository name and public
+key in `src/updater.js`, and a `release` environment with required reviewers and
+an `UPDATE_SIGNING_KEY` secret.
+
 `UserManual.txt` came with 11 Edit and describes the editing features.
 
 ## Tests
